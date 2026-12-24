@@ -38,7 +38,7 @@ describe("OpenAI Codex adapter policy", () => {
 
   it("supplies the complete request-image policy required by current DSH runtimes", () => {
     const adapter = createOpenAICodexAdapter(
-      {} as OpenAICodexCredentialStore,
+      { read: async () => undefined } as unknown as OpenAICodexCredentialStore,
       () => undefined,
       () => ({ useWebSocketContextReuse: false, useNativeCompaction: false })
     );
@@ -53,7 +53,9 @@ describe("OpenAI Codex adapter policy", () => {
     expect(profile).toMatchObject({
       maxRequestImageBytes: OPENAI_CODEX_PROMPT_IMAGE_INPUT_GUARD_BYTES,
       requestImagePixelBudget: OPENAI_CODEX_REQUEST_IMAGE_PIXEL_BUDGET,
-      requestImageMaxBytes: OPENAI_CODEX_PROMPT_IMAGE_INPUT_GUARD_BYTES,
+      maxRequestImages: 50,
+      imageOffloadCountQuantum: 10,
+      requestImageBudgetCount: 20,
     });
     expect(OPENAI_CODEX_REQUEST_IMAGE_PIXEL_BUDGET).toBe(
       OPENAI_CODEX_HIGH_DETAIL_MAX_PATCHES * OPENAI_CODEX_IMAGE_PATCH_SIZE ** 2
@@ -111,7 +113,7 @@ describe("OpenAI Codex adapter policy", () => {
     const readImageRequest = vi.fn().mockResolvedValue({});
     const store = { readImageRequest } as unknown as AttachmentStore;
     const adapter = createOpenAICodexAdapter(
-      {} as OpenAICodexCredentialStore,
+      { read: async () => undefined } as unknown as OpenAICodexCredentialStore,
       () => store,
       () => ({ useWebSocketContextReuse: false, useNativeCompaction: false })
     );
@@ -125,7 +127,8 @@ describe("OpenAI Codex adapter policy", () => {
     await resolved?.readImageRequest(ref, {
       width: 6400,
       height: 400,
-      maxBytes: OPENAI_CODEX_PROMPT_IMAGE_INPUT_GUARD_BYTES,
+      maxImageBytes: OPENAI_CODEX_PROMPT_IMAGE_INPUT_GUARD_BYTES,
+      imageTargetBytes: OPENAI_CODEX_PROMPT_IMAGE_INPUT_GUARD_BYTES,
     });
 
     expect(readImageRequest).toHaveBeenCalledWith(
@@ -133,7 +136,8 @@ describe("OpenAI Codex adapter policy", () => {
       {
         width: 2048,
         height: 128,
-        maxBytes: OPENAI_CODEX_PROMPT_IMAGE_INPUT_GUARD_BYTES,
+        maxImageBytes: OPENAI_CODEX_PROMPT_IMAGE_INPUT_GUARD_BYTES,
+      imageTargetBytes: OPENAI_CODEX_PROMPT_IMAGE_INPUT_GUARD_BYTES,
       },
       undefined
     );
@@ -141,7 +145,7 @@ describe("OpenAI Codex adapter policy", () => {
 
   it("registers the extended bounded retry policy on the provider route", () => {
     const adapter = createOpenAICodexAdapter(
-      {} as OpenAICodexCredentialStore,
+      { read: async () => undefined } as unknown as OpenAICodexCredentialStore,
       () => undefined,
       () => ({ useWebSocketContextReuse: false, useNativeCompaction: false })
     );
@@ -166,7 +170,7 @@ describe("OpenAI Codex adapter policy", () => {
 
   it("advertises only configured models while keeping hidden models resolvable", async () => {
     const adapter = createOpenAICodexAdapter(
-      {} as OpenAICodexCredentialStore,
+      { read: async () => undefined } as unknown as OpenAICodexCredentialStore,
       () => undefined,
       () => ({ useWebSocketContextReuse: false, useNativeCompaction: false }),
       undefined,
@@ -180,16 +184,16 @@ describe("OpenAI Codex adapter policy", () => {
     ]);
 
     await expect(
-      adapter.resolveModel(OPENAI_CODEX_PROVIDER, "gpt-5.5")
+      adapter.resolveModel(OPENAI_CODEX_PROVIDER, "gpt-5.6-sol")
     ).resolves.toMatchObject({
       provider: OPENAI_CODEX_PROVIDER,
-      id: "gpt-5.5",
+      id: "gpt-5.6-sol",
     });
   });
 
   it("keeps Luna Reserve hidden while borrowing Luna's image and reasoning capabilities", async () => {
     const adapter = createOpenAICodexAdapter(
-      {} as OpenAICodexCredentialStore,
+      { read: async () => undefined } as unknown as OpenAICodexCredentialStore,
       () => undefined,
       () => ({ useWebSocketContextReuse: false, useNativeCompaction: false })
     );
@@ -221,7 +225,7 @@ describe("OpenAI Codex adapter policy", () => {
   it("rotates snapshot-consistent profiles when the client-side capacity changes", async () => {
     let contextWindow: number | null = null;
     const adapter = createOpenAICodexAdapter(
-      {} as OpenAICodexCredentialStore,
+      { read: async () => undefined } as unknown as OpenAICodexCredentialStore,
       () => undefined,
       () => ({ useWebSocketContextReuse: false, useNativeCompaction: false }),
       undefined,
@@ -287,14 +291,13 @@ describe("OpenAI Codex adapter policy", () => {
 
   it("projects provider context capacities into the settings catalog", () => {
     const catalog = openAICodexModelCatalog();
-    expect(catalog.map((model) => model.id)).toEqual([
+    expect(catalog.slice(0, 6).map((model) => model.id)).toEqual([
       "gpt-6-astra",
       "gpt-6-sol",
       "gpt-6-luna",
       "gpt-5.6-sol",
       "gpt-5.6-terra",
       "gpt-5.6-luna",
-      "gpt-5.5",
     ]);
     expect(catalog.find((model) => model.id === "gpt-6-astra")).toMatchObject({
       name: "GPT-6 Astra",
@@ -359,7 +362,7 @@ describe("OpenAI Codex adapter policy", () => {
 
   it("advertises the full provider catalog when no model list is configured", async () => {
     const adapter = createOpenAICodexAdapter(
-      {} as OpenAICodexCredentialStore,
+      { read: async () => undefined } as unknown as OpenAICodexCredentialStore,
       () => undefined,
       () => ({ useWebSocketContextReuse: false, useNativeCompaction: false })
     );

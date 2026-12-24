@@ -177,7 +177,7 @@ describe("backend-authorized model fallback", () => {
 
     await events.waterfall(
       "agent/pre-step",
-      { messages: [], turn: 1, step: 1, signal },
+      { messages: [], turn: 1, step: 1, signal, modelSelection: { provider: OPENAI_CODEX_PROVIDER, model: "gpt-5.6-sol" } },
       () => Promise.resolve({ kind: "enter", messages: [] })
     );
     await expect(

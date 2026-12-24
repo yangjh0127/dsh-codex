@@ -2,12 +2,15 @@
 
 import {
   createAssistantMessageEventStream,
+  getCurrentSystemPrompt,
+  getCurrentTools,
+  normalizeContext,
 } from '@earendil-works/pi-ai'
 import type {
   AssistantMessage,
   AssistantMessageEventStream,
   Api,
-  Context as PiContext,
+  TranscriptContext,
   FetchFunction,
   Model,
   Provider,
@@ -353,7 +356,7 @@ export class OpenAICodexResponseRuntime {
   private streamSimple(
     provider: Provider,
     model: Model<Api>,
-    context: PiContext,
+    context: TranscriptContext,
     options?: SimpleStreamOptions,
   ): AssistantMessageEventStream {
     const key = sessionKey(options?.sessionId)
@@ -362,15 +365,16 @@ export class OpenAICodexResponseRuntime {
     if (compaction && preferences.useNativeCompaction) {
       return this.nativeCompactionStream(provider, model, context, options)
     }
-    return this.standardStream(provider, model, context, options, !compaction && preferences.useWebSocketContextReuse)
+    return this.standardStream(provider, model, context, options, !compaction && preferences.useWebSocketContextReuse, compaction)
   }
 
   private standardStream(
     provider: Provider,
     model: Model<Api>,
-    context: PiContext,
+    context: TranscriptContext,
     options: SimpleStreamOptions | undefined,
     reuseWebSocketContext: boolean,
+    compaction = false,
   ): AssistantMessageEventStream {
     return provider.streamSimple(model, context, {
       ...options,
@@ -379,6 +383,7 @@ export class OpenAICodexResponseRuntime {
         if (!isRecord(payload)) throw new Error('OpenAI Codex generated a non-object Responses payload')
         const input = Array.isArray(payload['input']) ? expandNativeCompactionMarkers(payload['input']) : payload['input']
         const transformed = { ...payload, input }
+        if (compaction) delete (transformed as JsonRecord).max_output_tokens
         return options?.onPayload === undefined
           ? transformed
           : await options.onPayload(transformed, payloadModel)
@@ -389,7 +394,7 @@ export class OpenAICodexResponseRuntime {
   private nativeCompactionStream(
     provider: Provider,
     model: Model<Api>,
-    context: PiContext,
+    context: TranscriptContext,
     options?: SimpleStreamOptions,
   ): AssistantMessageEventStream {
     const target = createAssistantMessageEventStream()
@@ -401,7 +406,7 @@ export class OpenAICodexResponseRuntime {
       error => {
         const source = options?.signal?.aborted === true
           ? failedStream(model, error, options.signal)
-          : this.standardStream(provider, model, context, options, false)
+          : this.standardStream(provider, model, context, options, false, true)
         void (async () => { for await (const event of source) target.push(event) })()
       },
     )
@@ -410,7 +415,7 @@ export class OpenAICodexResponseRuntime {
 
   private async requestNativeCompaction(
     model: Model<Api>,
-    context: PiContext,
+    context: TranscriptContext,
     options?: SimpleStreamOptions,
   ): Promise<CompactResponse> {
     const access = options?.apiKey
@@ -418,16 +423,16 @@ export class OpenAICodexResponseRuntime {
     const messages = context.messages.length === 0 ? [] : context.messages.slice(0, -1)
     const input = expandNativeCompactionMarkers(convertResponsesMessages(
       model,
-      { ...context, messages },
+      normalizeContext({ messages: messages.filter(message => message.role !== 'system') }),
       CODEX_TOOL_CALL_PROVIDERS,
-      { includeSystemPrompt: false },
     ))
     const compat = model.compat as { supportsStrictMode?: boolean; supportsOpenAIGrammarTools?: boolean } | undefined
     const supportsStrictMode = compat?.supportsStrictMode ?? true
     const supportsOpenAIGrammarTools = compat?.supportsOpenAIGrammarTools ?? false
-    const tools = context.tools === undefined || context.tools.length === 0
+    const activeTools = getCurrentTools(messages)
+    const tools = activeTools.length === 0
       ? undefined
-      : convertResponsesTools(context.tools, {
+      : convertResponsesTools(activeTools, {
           strict: null,
           supportsStrictMode,
           supportsOpenAIGrammarTools,
@@ -441,7 +446,7 @@ export class OpenAICodexResponseRuntime {
       store: false,
       stream: true,
       input: [...input, { type: 'compaction_trigger' }],
-      instructions: context.systemPrompt ?? '',
+      instructions: getCurrentSystemPrompt(messages),
       ...tools === undefined ? {} : { tools },
       tool_choice: 'auto',
       parallel_tool_calls: true,

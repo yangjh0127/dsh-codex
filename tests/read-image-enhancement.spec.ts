@@ -1,3 +1,6 @@
+import SessionDataRuntime from '@deepseek-ai/dsh-session-data-persisted'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
+import SessionProjectionRuntime from '@deepseek-ai/dsh-session-projection'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -89,8 +92,11 @@ function baseReadImage(context: Context) {
 async function setup(publicHttpRuntime?: PublicHttpRuntime): Promise<Context> {
   const context = new Context()
   ctx = context
+  await context.plugin(SessionDataRuntime)
+  await context.plugin(SessionProjectionRuntime)
   await context.plugin(SystemPrompt)
-  await context.plugin(ToolRuntime, { mode: 'native' })
+  await context.plugin(ToolRuntime)
+  await context.plugin(NativeToolRegistry)
   await context.plugin(LocalFileSystem, { cwd: workspace })
   await context.plugin(LocalAttachmentStore, { dshHome })
   await context.plugin(LlmRuntime)
@@ -116,13 +122,19 @@ async function readImage(
   arguments_: { file_path?: string; url?: string },
   model = 'gpt-5.6-sol',
 ) {
-  return context.tools.execute({
+  const { results } = await context.tools.execute({
     signal,
-    callId: ToolCallId(`read-image-${++callCounter}`),
-    name: OpenAICodex.READ_IMAGE_TOOL_NAME,
-    arguments: arguments_,
+    calls: [{
+      type: 'tool-call',
+      id: ToolCallId(`read-image-${++callCounter}`),
+      name: OpenAICodex.READ_IMAGE_TOOL_NAME,
+      arguments: JSON.stringify(arguments_),
+    }],
     agent: agentOn(model) as never,
   })
+  const result = results[0]?.result
+  if (result === undefined) throw new Error('Tool did not produce a result')
+  return result
 }
 
 describe('read_image enhancement', () => {
@@ -266,7 +278,7 @@ describe('read_image enhancement', () => {
 
   it('advertises separate local-path and HTTP(S) URL inputs', async () => {
     const context = await setup()
-    const schema = context.tools.schemas().find(tool => tool.name === 'read_image')
+    const schema = context.tools.getAll().find(tool => tool.name === 'read_image')
 
     expect(schema?.description).toContain('HTTP(S) URL')
     expect(schema?.parameters).toMatchObject({

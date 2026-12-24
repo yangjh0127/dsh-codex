@@ -1,3 +1,5 @@
+import SessionDataRuntime from '@deepseek-ai/dsh-session-data-persisted'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
@@ -59,12 +61,14 @@ async function setup(
 ): Promise<Context> {
   const ctx = new Context()
   context = ctx
+  await ctx.plugin(SessionDataRuntime)
+  await ctx.plugin(SessionProjectionRuntime)
   await ctx.plugin(SystemPrompt)
-  await ctx.plugin(ToolRuntime, { mode: 'native' })
+  await ctx.plugin(ToolRuntime)
+  await ctx.plugin(NativeToolRegistry)
   if (sandboxMode === undefined) {
     await ctx.plugin(LocalFileSystem, { cwd: workspace })
   } else {
-    await ctx.plugin(SessionProjectionRuntime)
     await ctx.plugin(SandboxPolicyService, { mode: sandboxMode, workspaceRoot: workspace })
     await ctx.plugin(SandboxedFileSystem, { cwd: workspace })
   }
@@ -103,13 +107,19 @@ async function generate(
   model = 'gpt-5.6-sol',
   provider = OpenAICodex.OPENAI_CODEX_PROVIDER,
 ) {
-  return ctx.tools.execute({
+  const { results } = await ctx.tools.execute({
     signal,
-    callId: ToolCallId(`imagegen-${++callCounter}`),
-    name: OpenAICodex.IMAGEGEN_TOOL_NAME,
-    arguments: args,
+    calls: [{
+      type: 'tool-call',
+      id: ToolCallId(`imagegen-${++callCounter}`),
+      name: OpenAICodex.IMAGEGEN_TOOL_NAME,
+      arguments: JSON.stringify(args),
+    }],
     agent: agent(messages, model, provider) as never,
   })
+  const result = results[0]?.result
+  if (result === undefined) throw new Error('Tool did not produce a result')
+  return result
 }
 
 function successfulFetch() {

@@ -196,16 +196,17 @@ describe('OpenAI Codex compaction request', () => {
     expect(body).toMatchObject({
       model: 'gpt-5.6-sol',
       store: false,
-      instructions: 'Preserve decisions and unresolved work.',
       include: ['reasoning.encrypted_content'],
       prompt_cache_key: 'session-compaction',
     })
     expect(body).not.toHaveProperty('max_output_tokens')
     expect(body.input).toEqual([
+      { role: 'developer', content: 'Preserve decisions and unresolved work.' },
       reasoningItem,
       {
         type: 'function_call',
         id: 'fc_1',
+        status: 'completed',
         call_id: 'call_1',
         name: 'read_file',
         arguments: '{"path":"README.md"}',
@@ -315,6 +316,7 @@ describe('OpenAI Codex compaction request', () => {
     ])
     const continuedBody = requestJson(requests[1]!.init)
     expect(continuedBody.input).toEqual([
+      { role: 'developer', content: 'Preserve durable context.' },
       ...restoredOutput,
       { role: 'user', content: [{ type: 'input_text', text: 'continue' }] },
     ])
@@ -379,6 +381,7 @@ describe('OpenAI Codex compaction request', () => {
       'https://chatgpt.com/backend-api/codex/responses',
     ])
     expect(requestJson(requests[1]!.init).input).toEqual([
+      { role: 'developer', content: 'Preserve durable context.' },
       { role: 'user', content: [{ type: 'input_text', text: 'keep this request' }] },
       { role: 'user', content: [{ type: 'input_text', text: 'Summarize the conversation.' }] },
     ])

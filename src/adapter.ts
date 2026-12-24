@@ -1,9 +1,10 @@
+import type {} from "@deepseek-ai/dsh-compaction-basic";
 /** OpenAI Codex adapter assembled from public dsh-llm-pi-ai extension points. */
 
 import { createModels } from "@earendil-works/pi-ai";
 import type {
   AuthContext,
-  Context as PiContext,
+  TranscriptContext,
   FetchFunction,
   MutableModels,
   Provider,
@@ -440,7 +441,7 @@ export function withOpenAICodexFastMode(
   const streamSimple = provider.streamSimple;
   return {
     ...provider,
-    streamSimple(model, context: PiContext, options?: SimpleStreamOptions) {
+    streamSimple(model, context: TranscriptContext, options?: SimpleStreamOptions) {
       const enabled =
         provider.id === OPENAI_CODEX_PROVIDER &&
         model.provider === OPENAI_CODEX_PROVIDER &&
@@ -636,7 +637,10 @@ export function createOpenAICodexAdapter(
       // input guard. Reusing the 1GiB sanity ceiling keeps pathological history
       // bounded without evicting normal image turns at an arbitrary 20MiB.
       maxRequestImageBytes: OPENAI_CODEX_PROMPT_IMAGE_INPUT_GUARD_BYTES,
-      requestImageMaxBytes: OPENAI_CODEX_PROMPT_IMAGE_INPUT_GUARD_BYTES,
+      maxImageBytes: OPENAI_CODEX_PROMPT_IMAGE_INPUT_GUARD_BYTES,
+      maxRequestImages: 50,
+      imageOffloadCountQuantum: 10,
+      requestImageBudgetCount: 20,
       retryPolicy: OPENAI_CODEX_RETRY_POLICY,
       configuredMaxTokens: new Map(),
       modelErrors: new Map(),

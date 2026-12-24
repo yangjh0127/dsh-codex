@@ -31,6 +31,14 @@ dsh plugin --profile web add dsh-codex
 dsh web
 ```
 
+本 fork 的 DSH 0.3 适配版可直接从 GitHub 安装：
+
+```sh
+dsh plugin --profile web add 'github:yangjh0127/dsh-codex#main'
+```
+
+如果 pnpm 拦截源码构建，把报错给出的完整包键加入对应 profile 的 `pnpm-workspace.yaml` 中的 `allowBuilds`，再重试并重启 DSH。
+
 从 DeepSeek Harness 源码 checkout 运行时，使用 `pnpm dsh plugin --profile web add dsh-codex`。开发插件时仍可用 `link:/absolute/path/to/dsh-codex` 安装本地 checkout。
 
 打开 **设置 → OpenAI Codex**，选择 **浏览器登录** 或 **设备码登录**。浏览器登录会给出授权链接；点击后在系统浏览器完成授权。当浏览器和 dsh 宿主位于同一台机器时，localhost 回调会完成登录；远端浏览器可以使用设备码。账号页面会显示实时 Codex 额度进度条与精确剩余百分比；只有账号接口提供信用余额或工作区限额时，才会一并显示精确数值。

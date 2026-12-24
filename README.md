@@ -31,6 +31,14 @@ dsh plugin --profile web add dsh-codex
 dsh web
 ```
 
+For this fork's DSH 0.3 build, install from GitHub:
+
+```sh
+dsh plugin --profile web add 'github:yangjh0127/dsh-codex#main'
+```
+
+If pnpm blocks the source build, add the exact package key it prints under `allowBuilds` in the profile's `pnpm-workspace.yaml`, then retry and restart DSH.
+
 From a DeepSeek Harness source checkout, use `pnpm dsh plugin --profile web add dsh-codex`. A local plugin checkout can still be installed with `link:/absolute/path/to/dsh-codex` for development.
 
 Open **Settings → OpenAI Codex** and choose **Browser sign-in** or **Device code**. Browser sign-in shows an authorization link; click it to open the system browser, which returns to the dsh host's localhost callback when both run on the same machine. Device code works when the browser is on another machine. The account page shows live Codex quota bars and exact remaining percentages; exact credit balances or workspace limits appear only when the account API supplies them.
